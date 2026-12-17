@@ -1,6 +1,6 @@
-# Éco STMG · Révisions (refonte du chapitre 3)
+# Éco STMG · Révisions (refonte des chapitres 1 à 3)
 
-Proposition de refonte de l'application ÉduVision « Éco Révisions STMG », chapitre 3 (Les échanges économiques).
+Proposition de refonte de l'application ÉduVision « Éco Révisions STMG », chapitres 1 à 3 : la rareté, les décisions du consommateur et du producteur, les échanges économiques.
 Contenu pédagogique : celui de l'application d'origine, restructuré. Site statique, sans compte ni collecte de données (progression enregistrée dans le navigateur).
 
 Changements principaux, tirés des retours de test :
@@ -10,3 +10,6 @@ Changements principaux, tirés des retours de test :
 - Icônes, couleurs par rubrique, animations (flux qui circulent, cartes qui se retournent, retours instantanés).
 - Mise en page variée : chemin de leçons, carrousels, tuiles, schéma interactif de la ville.
 - Progrès : jauges par notion, liste des erreurs à refaire, bouton pour recommencer, avatar qui évolue avec l'XP.
+- Les 3 chapitres au même format, avec un sélecteur de chapitre en haut de chaque page.
+- Un « Cas type BAC » par chapitre : documents, questions, correction à révéler, auto-évaluation.
+- Chapitres 1 et 2 : schémas animés (budget, utilité marginale, Rm/Cm, formules) à la place des tableaux.
