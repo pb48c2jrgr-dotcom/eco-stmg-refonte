@@ -13,3 +13,6 @@ Changements principaux, tirés des retours de test :
 - Les 3 chapitres au même format, avec un sélecteur de chapitre en haut de chaque page.
 - Un « Cas type BAC » par chapitre : documents, questions, correction à révéler, auto-évaluation.
 - Chapitres 1 et 2 : schémas animés (budget, utilité marginale, Rm/Cm, formules) à la place des tableaux.
+- Bouton « Retour » sur toutes les pages secondaires (L'essentiel, Cas BAC, La ville, Programme).
+- Accueil : les 3 chapitres en cartes (un chapitre = plusieurs leçons courtes).
+- Avatar qui évolue à chaque niveau (cadre, halo, orbite, couronne), fenêtre de passage de niveau, barème des XP dans Progrès.

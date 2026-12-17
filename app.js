@@ -104,25 +104,42 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 /* ---------- Niveaux et avatar évolutif ---------- */
 const LEVELS = [{ xp: 0, name: 'Curieux·se' }, { xp: 60, name: 'Apprenti·e' }, { xp: 180, name: 'Analyste' }, { xp: 360, name: 'Stratège' }, { xp: 600, name: 'Économiste' }, { xp: 900, name: 'Expert·e' }];
 const AVATARS = [
-  { k: 'sparkles', lvl: 0, bg: '#eeedff', fg: '#6157e8' }, { k: 'zap', lvl: 0, bg: '#e3f8ee', fg: '#0fa968' }, { k: 'star', lvl: 0, bg: '#fff4dc', fg: '#d98a00' },
-  { k: 'flame', lvl: 1, bg: '#ffe9e0', fg: '#f05a28' }, { k: 'rocket', lvl: 2, bg: '#e2f3fc', fg: '#0b95d6' }, { k: 'gem', lvl: 3, bg: '#fde8f2', fg: '#e0458f' },
-  { k: 'cap', lvl: 4, bg: '#0f1b2d', fg: '#ffd166' }, { k: 'crown', lvl: 5, bg: '#fff1c1', fg: '#b7791f' }];
+  { k: 'sparkles', n: 'Étincelle', lvl: 0, bg: '#eeedff', fg: '#6157e8' }, { k: 'zap', n: 'Éclair', lvl: 0, bg: '#e3f8ee', fg: '#0fa968' }, { k: 'star', n: 'Étoile', lvl: 0, bg: '#fff4dc', fg: '#d98a00' },
+  { k: 'flame', n: 'Flamme', lvl: 1, bg: '#ffe9e0', fg: '#f05a28' }, { k: 'rocket', n: 'Fusée', lvl: 2, bg: '#e2f3fc', fg: '#0b95d6' }, { k: 'gem', n: 'Diamant', lvl: 3, bg: '#fde8f2', fg: '#e0458f' },
+  { k: 'cap', n: 'Toque de diplômé·e', lvl: 4, bg: '#0f1b2d', fg: '#ffd166' }, { k: 'crown', n: 'Couronne', lvl: 5, bg: '#fff1c1', fg: '#b7791f' }];
+/* Ce qui change à chaque niveau : le cadre (gris, bronze, argent, or, violet, arc-en-ciel), un halo dès le niveau 4, une couronne au niveau 6. */
+const FRAMES = ['Cadre gris', 'Cadre bronze', 'Cadre argent', 'Cadre or + halo', 'Cadre violet + orbite', 'Cadre arc-en-ciel + couronne'];
 const levelOf = xp => { let i = 0; LEVELS.forEach((l, j) => { if (xp >= l.xp) i = j; }); return i; };
-const avatar = (k = S.avatar, lvl = levelOf(S.xp)) => { const a = AVATARS.find(x => x.k === k) || AVATARS[0]; return `<span class="av l${lvl}" style="--avbg:${a.bg};--avfg:${a.fg}"><span>${ic(a.k)}</span></span>`; };
+const avatar = (k = S.avatar, lvl = levelOf(S.xp), badge = true) => {
+  const a = AVATARS.find(x => x.k === k) || AVATARS[0];
+  return `<span class="av l${lvl}" style="--avbg:${a.bg};--avfg:${a.fg}">${lvl >= 4 ? '<i class="av-orbit"></i>' : ''}<span>${ic(a.k)}</span>${lvl >= 5 ? `<i class="av-crown">${ic('crown')}</i>` : ''}${badge ? `<i class="av-lvl">${lvl + 1}</i>` : ''}</span>`;
+};
+const nextReward = (lvl = levelOf(S.xp)) => AVATARS.find(a => a.lvl === lvl + 1);
 
 function addXP(n) {
   const before = levelOf(S.xp); S.xp += n; save();
   const after = levelOf(S.xp);
   if (after > before) {
     const unlocked = AVATARS.filter(a => a.lvl === after);
-    setTimeout(() => {
-      toast(`${ic('trophy')} Niveau ${after + 1} : ${LEVELS[after].name}${unlocked.length ? ' · nouvel avatar' : ''}`);
-      burst(innerWidth / 2, 60, 40);
-    }, 600);
+    setTimeout(() => levelUp(before, after, unlocked[0]), 700);
   }
 }
 
 /* ---------- Effets ---------- */
+/* Fenêtre de passage de niveau : avant → après, et l'avatar gagné */
+function levelUp(before, after, gift) {
+  const el = document.createElement('div'); el.className = 'lvlup'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Nouveau niveau');
+  el.innerHTML = `<div class="lvlup-card"><small>Nouveau niveau</small><h2>Niveau ${after + 1} · ${LEVELS[after].name}</h2>
+    <div class="lvlup-evo">${avatar(S.avatar, before)}${ic('right')}${avatar(S.avatar, after)}</div>
+    <p>Ton avatar change : <b>${FRAMES[after].toLowerCase()}</b>.</p>
+    ${gift ? `<div class="lvlup-gift">${avatar(gift.k, after, false)}<div><b>Avatar débloqué</b><span>${esc(gift.n)}</span></div></div>` : ''}
+    <div class="lvlup-btns">${gift ? `<button class="btn green full" type="button" data-equip>${ic('check')} L’équiper</button>` : ''}<button class="btn ${gift ? 'ghost' : 'brand full'}" type="button" data-ok>${gift ? 'Plus tard' : 'Continuer'}</button></div></div>`;
+  document.body.appendChild(el); burst(innerWidth / 2, innerHeight / 3, 50);
+  const shut = () => { el.classList.add('out'); setTimeout(() => el.remove(), 250); };
+  el.querySelector('[data-ok]').onclick = shut;
+  el.querySelector('[data-equip]')?.addEventListener('click', () => { S.avatar = gift.k; save(); shut(); $$('.lvl-chip .av, .me-card > .av').forEach(a => { a.outerHTML = avatar(); }); });
+  el.addEventListener('click', e => { if (e.target === el) shut(); });
+}
 let toastT;
 function toast(html) { const t = $('#toast'); t.innerHTML = html; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
 function burst(x, y, n = 18) {
@@ -178,23 +195,24 @@ let cleanups = [];
 const onCleanup = f => cleanups.push(f);
 let lastTabHash = '#/';
 const routes = [
-  [/^\/$/, () => home(), 'home'], [/^\/([1-3])$/, () => home(), 'home'],
-  [/^\/([1-3])\/lecons$/, () => lessonsView(), 'lecons'], [/^\/([1-3])\/lecon\/(\d)$/, (c, n) => lessonPlayer(n), 'lecons', true],
+  [/^\/$/, () => home(), 'home', false, true], [/^\/([1-3])$/, () => home(), 'home', false, true],
+  [/^\/([1-3])\/lecons$/, () => lessonsView(), 'lecons', false, true], [/^\/([1-3])\/lecon\/(\d)$/, (c, n) => lessonPlayer(n), 'lecons', true],
   [/^\/([1-3])\/defi\/(\d)$/, (c, n) => defiPlayer(n), 'lecons', true], [/^\/([1-3])\/retenir$/, () => recapView(), 'lecons'],
-  [/^\/([1-3])\/entrainement$/, () => trainView(), 'entrainement'], [/^\/([1-3])\/quiz\/(rapide|qcm|vf|erreurs|chapitre)$/, (c, m) => quizPlayer(m), 'entrainement', true],
+  [/^\/([1-3])\/entrainement$/, () => trainView(), 'entrainement', false, true], [/^\/([1-3])\/quiz\/(rapide|qcm|vf|erreurs|chapitre)$/, (c, m) => quizPlayer(m), 'entrainement', true],
   [/^\/([1-3])\/cartes(?:\/(revoir))?$/, (c, m) => cardsPlayer(m), 'entrainement', true], [/^\/([1-3])\/cas$/, () => casView(), 'entrainement'],
   [/^\/(3)\/ville$/, () => cityView(), 'entrainement'],
-  [/^\/([1-3])\/progres$/, () => progressView(), 'progres'], [/^\/programme$/, () => programView(), 'home']];
+  [/^\/([1-3])\/progres$/, () => progressView(), 'progres', false, true], [/^\/programme$/, () => programView(), 'home']];
 function route() {
   cleanups.forEach(f => f()); cleanups = [];
   const h = location.hash.slice(1) || '/';
   if (!S.welcomed) { setChrome('home', true); return welcome(); }
-  for (const [re, fn, tab, immersive] of routes) {
+  for (const [re, fn, tab, immersive, root] of routes) {
     const m = h.match(re);
     if (!m) continue;
     if (m[1] && /^[1-3]$/.test(m[1]) && re.source.startsWith('^\\/(')) { S.cur = +m[1]; save(); }
     C = CH(S.cur) || CH(1);
     if (!immersive) lastTabHash = location.hash || '#/';
+    if (root) lastRootHash = location.hash || '#/';
     setChrome(tab, immersive); window.scrollTo(0, 0); fn(...m.slice(1)); hydrateIcons(app);
     app.focus({ preventScroll: true }); return;
   }
@@ -206,6 +224,10 @@ function setChrome(tab, immersive) {
   $$('.nav-item').forEach(a => { a.classList.toggle('on', a.dataset.tab === tab); a.setAttribute('href', links[a.dataset.tab]); });
 }
 const close = () => { location.hash = lastTabHash; };
+/* Bouton « Retour » des pages secondaires : revient à l'onglet d'où l'on vient */
+let lastRootHash = '';
+const goBack = () => { location.hash = lastRootHash && lastRootHash !== location.hash ? lastRootHash : `#/${S.cur || 1}`; };
+app.addEventListener('click', e => { if (e.target.closest('[data-back]')) goBack(); });
 addEventListener('hashchange', route);
 hydrateIcons(document);
 
@@ -227,7 +249,18 @@ function onKeys(map) {
 
 const topBar = () => `<header class="top"><a class="brand" href="#/"><span class="logo">É</span><span>Éco <b>STMG</b></span></a>
   <a class="lvl-chip" href="${href('progres')}" aria-label="Mon niveau">${avatar()}<span>${S.xp} XP</span></a></header>`;
-const chSwitch = (path = '') => `<nav class="ch-switch" aria-label="Chapitre">${D.chapters.map(c => `<a href="#/${c.n}${path ? '/' + path : ''}" class="${c.n === C.n ? 'on' : ''}" ${c.n === C.n ? 'aria-current="page"' : ''}><b>Ch. ${c.n}</b><span>${SHORT[c.n]}</span></a>`).join('')}</nav>`;
+const backBar = () => `<header class="top"><button class="back" type="button" data-back>${ic('left')} Retour</button>
+  <a class="lvl-chip" href="${href('progres')}" aria-label="Mon niveau">${avatar()}<span>${S.xp} XP</span></a></header>`;
+const chSwitch = (path = '') => `<p class="ch-label">Chapitre</p><nav class="ch-switch" aria-label="Changer de chapitre">${D.chapters.map(c => `<a href="#/${c.n}${path ? '/' + path : ''}" class="${c.n === C.n ? 'on' : ''}" ${c.n === C.n ? 'aria-current="page"' : ''}><b>Chapitre ${c.n}</b><span>${SHORT[c.n]}</span></a>`).join('')}</nav>`;
+/* Carte « Mon avatar » : niveau, XP et prochaine récompense */
+function meCard() {
+  const lvl = levelOf(S.xp), cur = LEVELS[lvl], nxt = LEVELS[lvl + 1], gift = nextReward(lvl);
+  const pct = nxt ? (S.xp - cur.xp) / (nxt.xp - cur.xp) * 100 : 100;
+  return `<a class="me-card" href="${href('progres')}">${avatar()}
+    <div class="grow"><b>Niveau ${lvl + 1} · ${cur.name}</b><span class="xpbar light"><i style="width:${pct}%"></i></span>
+    <small>${nxt ? `Encore <b>${nxt.xp - S.xp} XP</b> : nouvel avatar et ${FRAMES[lvl + 1].toLowerCase()}` : 'Niveau maximum atteint'}</small></div>
+    ${gift ? `<span class="me-next" aria-label="Prochaine récompense">${avatar(gift.k, lvl + 1, false)}${ic('lock')}</span>` : ''}</a>`;
+}
 
 /* ---------- Bienvenue (1 écran, une phrase qui dit le bénéfice) ---------- */
 function welcome() {
@@ -243,7 +276,7 @@ function welcome() {
         <div class="perk" style="animation-delay:.16s"><span class="ico" style="background:var(--cards-bg);color:var(--cards)">${ic('trophy')}</span>Un avatar qui évolue avec toi</div>
       </div>
       <b>Choisis ton avatar</b>
-      <div class="pick">${AVATARS.filter(a => a.lvl === 0).map(a => `<button type="button" data-av="${a.k}" class="${a.k === pick ? 'on' : ''}" aria-label="Avatar ${a.k}">${avatar(a.k, 0)}</button>`).join('')}</div>
+      <div class="pick">${AVATARS.filter(a => a.lvl === 0).map(a => `<button type="button" data-av="${a.k}" class="${a.k === pick ? 'on' : ''}" aria-label="Avatar ${a.k}">${avatar(a.k, 0, false)}</button>`).join('')}</div>
       <button class="btn brand full" data-go type="button">C’est parti ${ic('right')}</button>
       <p class="foot">Aucun compte. Ta progression reste sur cet appareil.</p>
     </section>`;
@@ -257,22 +290,26 @@ function welcome() {
 function home() {
   const next = nextLesson(), done = lessonsDone(), errs = misses().length, nl = C.lessons.length;
   const resume = next
-    ? { href: href(`lecon/${next.n}`), cover: next.cover, tag: `${ic('book')} Leçon ${next.n}/${nl}`, title: next.title, sub: `${ic('clock')} ${next.min} min · ${done}/${nl} leçons faites`, cta: done ? 'Reprendre' : 'Commencer' }
-    : { href: href('quiz/chapitre'), cover: { img: C.img, pos: 'center' }, tag: `${ic('trophy')} Bilan`, title: 'Quiz du chapitre', sub: `${ic('check')} ${nl}/${nl} leçons faites`, cta: 'Lancer' };
+    ? { href: href(`lecon/${next.n}`), cover: next.cover, tag: `${ic('book')} Chapitre ${C.n} · Leçon ${next.n}/${nl}`, title: next.title, sub: `${ic('clock')} ${next.min} min · ${done}/${nl} leçons faites`, cta: done ? 'Reprendre' : 'Commencer' }
+    : { href: href('quiz/chapitre'), cover: { img: C.img, pos: 'center' }, tag: `${ic('trophy')} Chapitre ${C.n} · Bilan`, title: 'Quiz du chapitre', sub: `${ic('check')} ${nl}/${nl} leçons faites`, cta: 'Lancer' };
   const best = S.quizBest[C.n] || 0;
   app.innerHTML = `${topBar()}
   <h1 class="promise">Comprends l’éco <em>en 10&nbsp;min</em> par&nbsp;jour.</h1>
-  ${chSwitch()}
-  <p class="promise-sub"><b>Chapitre ${C.n}</b> · ${esc(C.title)}</p>
   <a class="resume step" href="${resume.href}">
     ${coverImg(resume.cover)}
     <div class="resume-in"><div class="resume-txt"><span class="tag">${resume.tag}</span><h2>${esc(resume.title)}</h2><p>${resume.sub}</p></div>
     <span class="go" aria-label="${resume.cta}">${ic('play')}</span></div>
   </a>
-  <div class="section-h">Ton parcours <a href="${href('lecons')}">Tout voir ${ic('chev')}</a></div>
+  ${meCard()}
+  <div class="section-h">Les 3 chapitres</div>
+  <p class="hint-line">Un chapitre du programme = plusieurs leçons courtes. Touche un chapitre pour l’ouvrir.</p>
+  <div class="chapters">${D.chapters.map(c => `<a class="chap ${c.n === C.n ? 'on' : ''}" href="#/${c.n}" ${c.n === C.n ? 'aria-current="page"' : ''}>
+    <span class="chap-img">${coverImg({ img: c.img, pos: 'center' }, '', true)}<span class="chap-n">Chapitre ${c.n}</span>${c.n === C.n ? `<span class="chap-on">${ic('check')} Ouvert</span>` : ''}</span>
+    <span class="chap-txt"><span class="chap-k">Chapitre ${c.n}${c.n === C.n ? `<em>${ic('check')} Ouvert</em>` : ''}</span><b>${esc(c.title)}</b><small>${c.lessons.length} leçons · ${chapterPct(c)} % fait</small><span class="mini-bar" style="color:var(--brand)"><i style="width:${chapterPct(c)}%"></i></span></span></a>`).join('')}</div>
+  <div class="section-h">Les ${nl} leçons du chapitre ${C.n} <a href="${href('lecons')}">Tout voir ${ic('chev')}</a></div>
   <div class="trail">${C.lessons.map(l => `<a class="stop" href="${href('lecon/' + l.n)}">${coverImg(l.cover, '', true)}<div>
     <span class="n">${S.lessons[key(l.n)] ? `<span class="ok">${ic('check')}</span>` : ''}Leçon ${l.n}</span><b>${esc(l.title)}</b></div></a>`).join('')}</div>
-  <div class="section-h">S’entraîner</div>
+  <div class="section-h">S’entraîner sur le chapitre ${C.n}</div>
   <div class="bento">
     <a class="tile wide t-quiz" href="${href('quiz/rapide')}"><span class="ico">${ic('zap')}</span><span class="grow"><b>Quiz rapide</b><small>10 questions · record ${best}/10</small></span><span class="arrow">${ic('chev')}</span></a>
     <a class="tile t-cards" href="${href('cartes')}"><span class="ico">${ic('layers')}</span><span><b>Cartes mémo</b><small>${cardsKnown()}/${C.cards.length} sues</small></span><span class="mini-bar" style="color:var(--cards)"><i style="width:${cardsKnown() / C.cards.length * 100}%"></i></span></a>
@@ -293,7 +330,7 @@ function casTile(wide) {
 /* ---------- Leçons : parcours en chemin ---------- */
 function lessonsView() {
   const next = nextLesson(), nl = C.lessons.length;
-  app.innerHTML = `${topBar()}<h1 class="page-title">Leçons</h1>${chSwitch('lecons')}<p class="page-sub">${nl} mini-leçons, chacune suivie d’un défi.</p>
+  app.innerHTML = `${topBar()}<h1 class="page-title">Leçons</h1>${chSwitch('lecons')}<p class="page-sub"><b>Chapitre ${C.n} · ${esc(C.title)}</b><br>${nl} leçons courtes, chacune suivie d’un défi.</p>
   <a class="tile wide t-recap" href="${href('retenir')}"><span class="ico">${ic('bookmark')}</span><span class="grow"><b>L’essentiel du chapitre</b><small>Pour réviser vite</small></span><span class="arrow">${ic('chev')}</span></a>
   <div class="path">${C.lessons.map(l => {
     const done = S.lessons[key(l.n)], best = S.defis[key(l.n)], tot = C.defis[l.n - 1].length;
@@ -511,7 +548,7 @@ function quizPlayer(mode) {
   else { items = shuffle(misses()); title = 'Mes erreurs'; accent = 'var(--ko)'; }
   if (!items.length) {
     setChrome('entrainement', false);
-    app.innerHTML = `${topBar()}<div class="empty">${ic('check')} Aucune erreur à refaire. Lance un quiz pour t’entraîner.</div><p style="margin-top:14px"><a class="btn brand" href="${href('quiz/rapide')}">${ic('zap')} Quiz rapide</a></p>`;
+    app.innerHTML = `${backBar()}<div class="empty">${ic('check')} Aucune erreur à refaire. Lance un quiz pour t’entraîner.</div><p style="margin-top:14px"><a class="btn brand" href="${href('quiz/rapide')}">${ic('zap')} Quiz rapide</a></p>`;
     return;
   }
   series({ items, accent, title: `Ch. ${C.n} · ${title}`, onEnd: score => { if (mode === 'rapide' && score > (S.quizBest[C.n] || 0)) { S.quizBest[C.n] = score; save(); return `<p class="xp-gain" style="background:var(--quiz-bg);color:#08704a">${ic('trophy')} Nouveau record : ${score}/10</p>`; } return ''; } });
@@ -591,7 +628,7 @@ function trainView() {
 function casView() {
   const K = C.cas, done = K.questions.filter((_, i) => S.cas[`${C.n}-${i}`] !== undefined).length, ok = K.questions.filter((_, i) => S.cas[`${C.n}-${i}`] === 1).length;
   const table = t => `<div class="tablewrap"><table><tr>${t.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr>${t.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div>`;
-  app.innerHTML = `${topBar()}<h1 class="page-title">Cas type BAC</h1>${chSwitch('cas')}
+  app.innerHTML = `${backBar()}<h1 class="page-title">Cas type BAC</h1>${chSwitch('cas')}
   <p class="page-sub">${esc(K.title)} · ${done}/${K.questions.length} questions faites${done ? ` · ${ok} réussie${ok > 1 ? 's' : ''}` : ''}</p>
   ${K.context ? `<p class="lead" style="margin-bottom:14px">${esc(K.context)}</p>` : ''}
   ${K.method.length ? `<details class="more" style="margin:0 0 14px"><summary>${ic('bulb')} La méthode <span class="chev">${ic('chevd')}</span></summary><div class="more-body">${K.method.map((m, i) => `<p><b>${i + 1}.</b> ${esc(m)}</p>`).join('')}</div></details>` : ''}
@@ -668,7 +705,7 @@ function cityView() {
         <div style="display:flex;gap:10px;margin-top:16px"><button class="btn ghost small" type="button" data-sp ${st ? '' : 'disabled'}>${ic('left')}</button>
         <button class="btn small full" style="background:var(--city);box-shadow:0 5px 0 #06709f" type="button" data-sn>${st < s.steps.length - 1 ? `Étape suivante ${ic('right')}` : `Scénario suivant ${ic('right')}`}</button></div>`;
     }
-    app.innerHTML = `${topBar()}<h1 class="page-title">La ville</h1><p class="page-sub">Qui donne quoi à qui ? Suis les flèches.</p>
+    app.innerHTML = `${backBar()}<h1 class="page-title">La ville</h1><p class="page-sub">Qui donne quoi à qui ? Suis les flèches.</p>
       <div class="seg-ctl" role="tablist"><button type="button" role="tab" class="${tab === 'explore' ? 'on' : ''}" data-tab2="explore">Explorer</button><button type="button" role="tab" class="${tab === 'story' ? 'on' : ''}" data-tab2="story">Scénarios</button></div>${inner}`;
     $$('[data-tab2]').forEach(b => b.onclick = () => { tab = b.dataset.tab2; draw(); });
     $$('[data-ag]').forEach(g => { const f = () => { if (tab !== 'explore') return; const k = g.dataset.ag; if (sel.includes(k)) sel = sel.filter(x => x !== k); else sel = sel.length >= 2 ? [k] : [...sel, k]; draw(); }; g.onclick = f; g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); f(); } }; });
@@ -693,7 +730,7 @@ function recapView() {
     const m = p.match(/^([^:]{3,40}) :\s*(.*)$/);
     return m ? `<p><b>${esc(m[1])}</b> : ${esc(m[2])}</p>` : `<p>${esc(p)}</p>`;
   };
-  app.innerHTML = `${topBar()}<h1 class="page-title">L’essentiel</h1>${chSwitch('retenir')}<p class="page-sub">À relire la veille du contrôle.</p>
+  app.innerHTML = `${backBar()}<h1 class="page-title">L’essentiel</h1>${chSwitch('retenir')}<p class="page-sub">À relire la veille du contrôle.</p>
     ${C.syn.map((s, i) => `<article class="syn step" style="animation-delay:${i * .08}s"><h3><span class="n">${i + 1}</span>${esc(s.title)}</h3>
       ${s.points ? `<ol class="points">${s.points.map((p, j) => `<li style="animation-delay:${j * .07}s"><span>${ic('check')}</span>${esc(p)}</li>`).join('')}</ol>` : ''}
       ${(s.paras || []).map(para).join('')}${s.retenir ? `<div class="key">${ic('bulb')}<span>${esc(s.retenir)}</span></div>` : ''}</article>`).join('')}
@@ -710,6 +747,8 @@ function progressView() {
   app.innerHTML = `${topBar()}<h1 class="page-title">Mes progrès</h1>
   <section class="hero-prog step">${avatar()}<div style="flex:1;min-width:0"><small>Niveau ${lvl + 1}</small><h2>${cur.name}</h2>
     <div class="xpbar"><i style="width:0" data-w="${pctLvl}"></i></div><small>${nxt ? `${S.xp} / ${nxt.xp} XP · encore ${nxt.xp - S.xp} XP pour « ${nxt.name} »` : `${S.xp} XP · niveau maximum`}</small></div></section>
+  <div class="section-h">L’évolution de ton avatar</div>
+  <div class="evo">${LEVELS.map((l, i) => `<div class="evo-i ${i === lvl ? 'cur' : ''} ${i > lvl ? 'locked' : ''}">${avatar(S.avatar, i, false)}<b>Niv. ${i + 1}</b><small>${i > lvl ? l.xp + ' XP' : l.name}</small></div>`).join('')}</div>
   <div class="section-h">Mes chapitres</div>
   <div class="ch-prog">${D.chapters.map((c, i) => `<a href="#/${c.n}/progres" class="${c.n === C.n ? 'on' : ''}"><span class="mini-ring" style="--p:${chapterPct(c)};--c:${colors[i]}"><b>${chapterPct(c)}%</b></span><span><b>Ch. ${c.n}</b><small>${SHORT[c.n]}</small></span></a>`).join('')}</div>
   <div class="stats"><div class="stat"><b>${lessonsDone()}/${nl}</b><small>leçons</small></div><div class="stat"><b>${S.quizBest[C.n] || 0}/10</b><small>record quiz</small></div><div class="stat"><b>${cardsKnown()}/${C.cards.length}</b><small>cartes sues</small></div></div>
@@ -717,8 +756,11 @@ function progressView() {
   <div class="gauges">${C.gauges.map((g, i) => { const p = gaugeScore(g); return `<a class="gauge" href="${href('lecon/' + (g.lesson || 1))}"><span class="ico" style="background:color-mix(in srgb,${colors[i % 6]} 14%,#fff);color:${colors[i % 6]}">${ic(notionIcon(g.t))}</span><span class="grow"><b>${esc(g.t)} <span>${p} %</span></b><span class="mini-bar" style="color:${colors[i % 6]}"><i style="width:0" data-w="${p}"></i></span></span></a>`; }).join('')}</div>
   <div class="section-h">À retravailler ${M.length ? `<a href="${href('quiz/erreurs')}">Tout refaire ${ic('chev')}</a>` : ''}</div>
   ${M.length ? M.slice(0, 8).map(missRow).join('') + (M.length > 8 ? `<p class="card-count">+ ${M.length - 8} autres</p>` : '') : `<div class="empty">${ic('check')} Aucune erreur enregistrée dans ce chapitre. Lance un quiz pour remplir tes jauges.</div>`}
+  <div class="section-h">À quoi sert l’avatar ?</div>
+  <div class="xp-how"><p>Chaque révision rapporte des XP. À chaque niveau, ton avatar change de cadre et tu débloques un nouvel avatar.</p>
+    <ul>${[['book', 'Leçon terminée', 30], ['star', 'Défi sans faute', 20], ['check', 'Bonne réponse', 10], ['file', 'Question de cas BAC réussie', 10], ['layers', 'Carte mémo sue', 2]].map(([i, t, x]) => `<li>${ic(i)}<span>${t}</span><b>+${x} XP</b></li>`).join('')}</ul></div>
   <div class="section-h">Avatars à débloquer</div>
-  <div class="rewards">${AVATARS.map(a => { const ok = lvl >= a.lvl; return `<div class="reward ${ok ? '' : 'locked'} ${S.avatar === a.k ? 'cur' : ''}"><button type="button" ${ok ? `data-av="${a.k}"` : 'disabled'} aria-label="${ok ? 'Choisir cet avatar' : 'Bloqué'}">${avatar(a.k, Math.max(lvl, a.lvl))}</button>${ok ? (S.avatar === a.k ? 'Actuel' : 'Choisir') : `${ic('lock')} Niv. ${a.lvl + 1}`}</div>`; }).join('')}</div>
+  <div class="rewards">${AVATARS.map(a => { const ok = lvl >= a.lvl; return `<div class="reward ${ok ? '' : 'locked'} ${S.avatar === a.k ? 'cur' : ''}"><button type="button" ${ok ? `data-av="${a.k}"` : 'disabled'} aria-label="${ok ? 'Choisir cet avatar' : 'Bloqué'}">${avatar(a.k, Math.max(lvl, a.lvl), false)}</button><span class="rw-n">${esc(a.n)}</span>${ok ? (S.avatar === a.k ? 'Actuel' : 'Choisir') : `${ic('lock')} Niv. ${a.lvl + 1} · ${LEVELS[a.lvl].xp} XP`}</div>`; }).join('')}</div>
   <div class="section-h">Recommencer</div>
   <button class="btn ghost small" type="button" data-reset>${ic('replay')} Remettre ma progression à zéro</button>`;
   requestAnimationFrame(() => requestAnimationFrame(() => $$('[data-w]').forEach(el => el.style.width = el.dataset.w + '%')));
@@ -733,7 +775,7 @@ function programView() {
     ['L’utilisation du revenu des ménages', [[7, 'L’utilisation du revenu des ménages']]],
     ['Le financement de l’activité économique', [[8, 'La situation financière des agents économiques'], [9, 'Les modalités de financement de l’activité économique']]],
     ['La concurrence sur les marchés', [[10, 'L’intensité de la concurrence selon les marchés'], [11, 'Les stratégies pour dépasser l’intensité concurrentielle']]]];
-  app.innerHTML = `${topBar()}<h1 class="page-title">Programme</h1><p class="page-sub">5 thèmes · 11 chapitres. Les chapitres 1 à 3 sont disponibles.</p>
+  app.innerHTML = `${backBar()}<h1 class="page-title">Programme</h1><p class="page-sub">5 thèmes · 11 chapitres. Les chapitres 1 à 3 sont disponibles.</p>
   ${T.map((t, i) => `<div class="theme"><h3>Thème ${i + 1} · ${esc(t[0])}</h3>${t[1].map(([n, title]) => CH(n)
     ? `<a class="ch open" href="#/${n}"><span class="num">${n}</span><p>${esc(title)}<small>Disponible · ${chapterPct(CH(n))} %</small></p>${ic('chev')}</a>`
     : `<div class="ch locked"><span class="num">${n}</span><p>${esc(title)}<small>Bientôt</small></p>${ic('lock')}</div>`).join('')}</div>`).join('')}`;
